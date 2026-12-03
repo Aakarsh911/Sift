@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: ingestion-worker
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://127.0.0.1:5432/sift}
+    username: ${DATABASE_USERNAME:sift}
+    password: ${DATABASE_PASSWORD:sift}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+    # Off until chat and embedding are implemented, so startup does not require an API key.
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      decision: none
+      audio:
+        speech: none
+        transcription: none
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+sift:
+  storage:
+    endpoint: ${S3_ENDPOINT:http://127.0.0.1:9000}
+    region: ${S3_REGION:us-east-1}
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin}
+    bucket: ${S3_BUCKET:documents}
+    path-style-access: ${S3_PATH_STYLE_ACCESS:true}

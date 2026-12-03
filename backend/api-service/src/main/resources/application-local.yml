@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/sift
+    username: sift
+    password: sift
+  kafka:
+    bootstrap-servers: 127.0.0.1:9092
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+
+sift:
+  storage:
+    endpoint: http://127.0.0.1:9000
+    region: us-east-1
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket: documents
+    path-style-access: true
