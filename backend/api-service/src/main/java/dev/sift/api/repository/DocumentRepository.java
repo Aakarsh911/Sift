@@ -1,4 +1,7 @@
 package dev.sift.api.repository;
 
-/** TODO: Persistence for document metadata and similarity search over stored embeddings. */
-public class DocumentRepository {}
+import dev.sift.api.entity.Document;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface DocumentRepository extends JpaRepository<Document, UUID> {}
