@@ -1,29 +1,111 @@
 package dev.sift.api.service;
 
-/** Application services for document metadata and upload coordination. */
+import dev.sift.api.config.StorageProperties;
+import dev.sift.api.entity.Document;
+import dev.sift.api.repository.DocumentRepository;
+import dev.sift.common.dto.DocumentDto;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+
+@Service
 public class DocumentService {
 
-    /*
-     * AFTER S3Client @Bean exists:
-     *
-     * @Service
-     * public class DocumentService {
-     *
-     *     private final S3Client s3Client;
-     *     private final DocumentRepository documentRepository;
-     *     private final StorageProperties storage;
-     *
-     *     // constructor injection
-     *
-     *     public DocumentDto upload(MultipartFile file) {
-     *         // 1. reject empty file
-     *         // 2. choose object key (e.g. UUID + original filename)
-     *         // 3. s3Client.putObject(...) into storage.bucket()
-     *         // 4. build Document entity, set fields, save via documentRepository
-     *         // 5. map Document -> DocumentDto and return
-     *     }
-     *
-     *     // private DocumentDto toDto(Document document) { ... }
-     * }
-     */
+    private static final String STATUS_UPLOADED = "UPLOADED";
+
+    private final S3Client s3Client;
+    private final DocumentRepository documentRepository;
+    private final StorageProperties storage;
+
+    public DocumentService(
+            S3Client s3Client, DocumentRepository documentRepository, StorageProperties storage) {
+        this.s3Client = s3Client;
+        this.documentRepository = documentRepository;
+        this.storage = storage;
+    }
+
+    public DocumentDto upload(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("File must not be empty");
+        }
+
+        ensureBucketExists();
+
+        UUID id = UUID.randomUUID();
+        String filename = sanitizeFilename(file.getOriginalFilename());
+        String objectKey = id + "/" + filename;
+        String contentType =
+                file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+        String bucket = storage.bucket();
+
+        putObject(file, bucket, objectKey, contentType);
+
+        OffsetDateTime now = OffsetDateTime.now();
+        Document document = new Document();
+        document.setId(id);
+        document.setFilename(filename);
+        document.setContentType(contentType);
+        document.setSize(file.getSize());
+        document.setBucketName(bucket);
+        document.setObjectKey(objectKey);
+        document.setStatus(STATUS_UPLOADED);
+        document.setCreatedAt(now);
+        document.setUpdatedAt(now);
+
+        return toDto(documentRepository.save(document));
+    }
+
+    private void ensureBucketExists() {
+        String bucket = storage.bucket();
+        try {
+            s3Client.headBucket(HeadBucketRequest.builder().bucket(bucket).build());
+        } catch (NoSuchBucketException e) {
+            s3Client.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
+        }
+    }
+
+    private void putObject(MultipartFile file, String bucket, String objectKey, String contentType) {
+        PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(objectKey)
+                .contentType(contentType)
+                .build();
+        try {
+            s3Client.putObject(request, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String sanitizeFilename(String originalFilename) {
+        if (originalFilename == null || originalFilename.isBlank()) {
+            return "upload.bin";
+        }
+        String name = originalFilename.replace('\\', '/');
+        int lastSlash = name.lastIndexOf('/');
+        if (lastSlash >= 0) {
+            name = name.substring(lastSlash + 1);
+        }
+        return name.isBlank() ? "upload.bin" : name;
+    }
+
+    private static DocumentDto toDto(Document document) {
+        return new DocumentDto(
+                document.getId(),
+                document.getFilename(),
+                document.getContentType(),
+                document.getSize(),
+                document.getStatus(),
+                document.getCreatedAt(),
+                document.getUpdatedAt());
+    }
 }

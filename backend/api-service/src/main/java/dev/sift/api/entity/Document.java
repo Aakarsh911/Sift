@@ -38,7 +38,7 @@ public class Document {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
-    protected Document() {}
+    public Document() {}
 
     public UUID getId() {
         return id;
