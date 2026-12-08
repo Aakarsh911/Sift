@@ -11,6 +11,14 @@ spring:
       ddl-auto: none
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.value.default.type: dev.sift.common.event.DocumentIngestedEvent
+        spring.json.use.type.headers: false
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -39,6 +47,8 @@ management:
         include: health
 
 sift:
+  kafka:
+    document-ingested-topic: ${KAFKA_DOCUMENT_INGESTED_TOPIC:document.ingested}
   storage:
     endpoint: ${S3_ENDPOINT:http://127.0.0.1:9000}
     region: ${S3_REGION:us-east-1}

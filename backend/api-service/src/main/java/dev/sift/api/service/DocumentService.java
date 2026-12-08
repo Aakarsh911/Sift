@@ -2,8 +2,10 @@ package dev.sift.api.service;
 
 import dev.sift.api.config.StorageProperties;
 import dev.sift.api.entity.Document;
+import dev.sift.api.kafka.DocumentEvents;
 import dev.sift.api.repository.DocumentRepository;
 import dev.sift.common.dto.DocumentDto;
+import dev.sift.common.event.DocumentIngestedEvent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.OffsetDateTime;
@@ -25,12 +27,17 @@ public class DocumentService {
     private final S3Client s3Client;
     private final DocumentRepository documentRepository;
     private final StorageProperties storage;
+    private final DocumentEvents documentEvents;
 
     public DocumentService(
-            S3Client s3Client, DocumentRepository documentRepository, StorageProperties storage) {
+            S3Client s3Client,
+            DocumentRepository documentRepository,
+            StorageProperties storage,
+            DocumentEvents documentEvents) {
         this.s3Client = s3Client;
         this.documentRepository = documentRepository;
         this.storage = storage;
+        this.documentEvents = documentEvents;
     }
 
     public DocumentDto upload(MultipartFile file) {
@@ -43,8 +50,7 @@ public class DocumentService {
         UUID id = UUID.randomUUID();
         String filename = sanitizeFilename(file.getOriginalFilename());
         String objectKey = id + "/" + filename;
-        String contentType =
-                file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+        String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
         String bucket = storage.bucket();
 
         putObject(file, bucket, objectKey, contentType);
@@ -61,7 +67,14 @@ public class DocumentService {
         document.setCreatedAt(now);
         document.setUpdatedAt(now);
 
-        return toDto(documentRepository.save(document));
+        Document saved = documentRepository.save(document);
+        documentEvents.publishIngested(new DocumentIngestedEvent(
+                saved.getId(),
+                saved.getBucketName(),
+                saved.getObjectKey(),
+                saved.getFilename(),
+                saved.getContentType()));
+        return toDto(saved);
     }
 
     private void ensureBucketExists() {
