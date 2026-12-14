@@ -26,10 +26,13 @@ spring:
   ai:
     openai:
       api-key: ${OPENAI_API_KEY:}
-    # Off until chat and embedding are implemented, so startup does not require an API key.
+      embedding:
+        options:
+          # Must produce 1536 dimensions to match document_chunks.embedding.
+          model: text-embedding-3-small
     model:
       chat: none
-      embedding: none
+      embedding: openai
       image: none
       moderation: none
       decision: none
