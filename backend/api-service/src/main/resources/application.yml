@@ -25,10 +25,13 @@ spring:
   ai:
     openai:
       api-key: ${OPENAI_API_KEY:}
-    # Off until chat and embedding are implemented, so startup does not require an API key.
+      embedding:
+        options:
+          # Must match the model ingestion-worker uses, or question and chunk vectors are not comparable.
+          model: text-embedding-3-small
     model:
-      chat: none
-      embedding: none
+      chat: openai
+      embedding: openai
       image: none
       moderation: none
       decision: none
